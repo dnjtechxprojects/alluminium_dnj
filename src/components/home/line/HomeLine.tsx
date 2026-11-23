@@ -27,24 +27,17 @@ import { ArrowLeft, ArrowRight, RotateCcw } from "lucide-react";
 import { NOISE_TEXTURE, PAPER_COLOR } from "@/components/common/PaperBackground";
 import { CHAPTERS, STATIONS, chapterOf, pad2, type Station } from "./content";
 import { Hall, ShopFloor } from "./Scenery";
-import {
-  ConnectPanel,
-  HeroPanel,
-  IndustriesPanel,
-  ProductsPanel,
-  SummaryPanel,
-} from "./Panels";
+import { ConnectPanel, HeroPanel, SummaryPanel } from "./Panels";
 
 /*
  * The whole home page as one walk down the production line, Jindal-style:
  * the page pins to the screen and scrolling moves the plant sideways. The
  * machines run as they pass the middle of the screen, each step's caption
  * holds still while you read it and is pushed off by the next one, and the
- * company sections (products, industries, contact) sit on the same floor
- * at the end of the line.
+ * summary and contact sections sit on the same floor at the end of the line.
  */
 
-type PanelKind = "hero" | "station" | "summary" | "products" | "industries" | "contact";
+type PanelKind = "hero" | "station" | "summary" | "contact";
 
 interface PanelDef {
   kind: PanelKind;
@@ -58,8 +51,6 @@ const PANELS: PanelDef[] = [
   { kind: "hero", label: "Start" },
   ...STATIONS.map((station, step) => ({ kind: "station" as const, label: station.title, station, step })),
   { kind: "summary", label: "Made under one roof" },
-  { kind: "products", label: "Our products" },
-  { kind: "industries", label: "Industries we serve" },
   { kind: "contact", label: "Contact us" },
 ];
 
@@ -359,10 +350,6 @@ export default function HomeLine() {
                 );
               case "summary":
                 return <SummaryPanel key="summary" />;
-              case "products":
-                return <ProductsPanel key="products" />;
-              case "industries":
-                return <IndustriesPanel key="industries" />;
               case "contact":
                 return <ConnectPanel key="contact" />;
             }

@@ -2,6 +2,7 @@
 
 import { MotionConfig } from "framer-motion";
 
+import AnnouncementPopup from "@/components/common/AnnouncementPopup";
 import Footer from "@/components/ui/Footer";
 import Navbar from "@/components/ui/Navbar";
 
@@ -18,6 +19,7 @@ const PublicLayout = ({
       <Navbar />
       {children}
       {footer && <Footer />}
+      <AnnouncementPopup />
     </MotionConfig>
   );
 };

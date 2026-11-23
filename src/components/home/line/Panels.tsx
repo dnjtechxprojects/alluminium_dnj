@@ -1,34 +1,22 @@
 "use client";
 
-import { memo, useContext, type CSSProperties, type ReactNode } from "react";
-import Image from "next/image";
+import { memo, type CSSProperties, type ReactNode } from "react";
 import Link from "next/link";
 import { motion, useTransform, type MotionValue } from "framer-motion";
-import { ArrowRight, ArrowUpRight, Download, MoveRight } from "lucide-react";
+import { ArrowRight, Download, MoveRight } from "lucide-react";
 
-import AuthContext from "@/context/AuthProvider";
-import { getImageSrc } from "@/lib/image";
 import { CATALOGUE_PAGE, CATALOGUE_SECTION_ID } from "@/lib/catalogue";
 import { HIGHLIGHTS } from "@/components/about/capabilities/capabilities";
 import { contacts, footerLinks, socialLinks } from "@/components/ui/Footer";
 import { EndDrawing, StartDrawing } from "../process/drawings";
 import { PanelFloor } from "./Scenery";
-import {
-  CHAPTERS,
-  CONNECT,
-  HERO,
-  PRODUCTS,
-  SEGMENTS,
-  SUMMARY,
-  pad2,
-  type ProductCategory,
-} from "./content";
+import { CHAPTERS, CONNECT, HERO, SUMMARY, pad2 } from "./content";
 
 /*
- * The panels around the machines: the opening, the end-of-line summary,
- * products, industries and contact. Each lays its content out as a row of
- * columns no wider than the screen, so phones scroll through them sideways
- * just like the machines instead of squeezing them into one view.
+ * The panels around the machines: the opening, the end-of-line summary and
+ * contact. Each lays its content out as a row of columns no wider than the
+ * screen, so phones scroll through them sideways just like the machines
+ * instead of squeezing them into one view.
  */
 
 const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
@@ -152,8 +140,11 @@ export const HeroPanel = memo(function HeroPanel({ pos, viewport, depth, onChapt
           industries
         </h1>
         <div className="mt-6 h-1.5 w-24 rounded-full bg-[#FFB600]" />
-        <p className="mt-6 max-w-[600px] text-[15px] leading-relaxed text-[#4a5565] sm:text-lg sm:leading-[1.7]">
+        <p className="mt-6 max-w-[600px] text-pretty text-[15px] leading-relaxed text-[#4a5565] sm:text-lg sm:leading-[1.7]">
           {HERO.lede}
+        </p>
+        <p className="mt-2 max-w-[600px] text-[17px] font-bold leading-snug text-[#212121] sm:text-xl">
+          {HERO.highlight}
         </p>
         <div className="mt-7 flex flex-wrap gap-3">
           <Link href="/product/extrudedproducts" className={darkButton}>
@@ -227,187 +218,6 @@ export const SummaryPanel = memo(function SummaryPanel() {
             </div>
           ))}
         </dl>
-      </Columns>
-    </Panel>
-  );
-});
-
-/* ---------------- products ---------------- */
-
-const ink = { stroke: "#2B2B2B", strokeWidth: 2.5, strokeLinejoin: "round" as const };
-
-// Line drawings shown until a product image is uploaded for the category.
-const FALLBACKS: Record<string, ReactNode> = {
-  EXTRUDEDPRODUCTS: (
-    <svg viewBox="0 0 240 160" className="h-2/3 w-2/3" fill="#D7DBE0" {...ink}>
-      <path d="M20 40V120H80V40H68V108H32V40Z" />
-      <path d="M100 40H160V52H136V108H160V120H100V108H124V52H100Z" />
-      <rect x="180" y="40" width="44" height="80" rx="4" />
-      <rect x="190" y="50" width="24" height="60" rx="2" fill="#FFF7E6" />
-    </svg>
-  ),
-  NEWALLOY: (
-    <svg viewBox="0 0 240 160" className="h-2/3 w-2/3" {...ink}>
-      {(["Al", "Mg", "Sc"] as const).map((symbol, i) => (
-        <g key={symbol}>
-          <rect x={20 + i * 70} y="40" width="60" height="72" rx="6" fill="#FFFDF8" />
-          <text
-            x={50 + i * 70}
-            y="88"
-            textAnchor="middle"
-            fill="#2B2B2B"
-            stroke="none"
-            style={{ font: "800 26px var(--font-sans), sans-serif" }}
-          >
-            {symbol}
-          </text>
-        </g>
-      ))}
-    </svg>
-  ),
-  DIEMANUFACTURING: (
-    <svg viewBox="0 0 240 160" className="h-2/3 w-2/3" {...ink}>
-      <circle cx="120" cy="80" r="64" fill="#D7DBE0" />
-      <circle cx="120" cy="80" r="50" fill="#EEF0F2" />
-      <path d="M96 62V100H144V62H134V90H106V62Z" fill="#2B2B2B" />
-    </svg>
-  ),
-};
-
-function ProductCard({ category, index, image, alt }: {
-  category: ProductCategory;
-  index: number;
-  image?: string;
-  alt?: string;
-}) {
-  return (
-    <Link
-      href={category.href}
-      className="nl-card group flex flex-none flex-col self-end rounded-[24px] border border-[#212121]/10 bg-white/65 p-2.5 shadow-[0_24px_40px_-30px_rgba(33,33,33,0.45)] transition duration-300 hover:-translate-y-1 hover:border-[#FFB600]/70"
-    >
-      <div className="relative flex aspect-[4/3] items-center justify-center overflow-hidden rounded-[18px] bg-gradient-to-b from-[#FFE2A0] via-[#FFF0CF] to-[#F7F2E8]">
-        {image ? (
-          <Image
-            src={getImageSrc(image)}
-            alt={alt || category.label}
-            fill
-            sizes="330px"
-            className="object-contain p-5 drop-shadow-[0_18px_22px_rgba(33,33,33,0.18)] transition duration-500 group-hover:scale-[1.04]"
-          />
-        ) : (
-          FALLBACKS[category.pageKey]
-        )}
-      </div>
-      <div className="flex flex-1 flex-col px-2.5 pb-2 pt-4">
-        <p className="text-xs font-semibold uppercase tracking-[0.3em] text-[#9C6200]">{pad2(index + 1)}</p>
-        <h3 className="mt-1.5 text-xl font-extrabold tracking-tight text-[#212121] lg:text-2xl">
-          {category.label}
-        </h3>
-        <p className="mt-2 text-sm leading-relaxed text-[#4a5565] lg:text-[15px]">{category.blurb}</p>
-        <span className="mt-auto inline-flex items-center gap-2 pt-4 text-sm font-semibold text-[#212121] transition-colors group-hover:text-[#9C6200]">
-          Explore
-          <ArrowRight className="size-4 transition-transform group-hover:translate-x-1" aria-hidden />
-        </span>
-      </div>
-    </Link>
-  );
-}
-
-export const ProductsPanel = memo(function ProductsPanel() {
-  const { products } = useContext(AuthContext)!;
-
-  return (
-    <Panel id="products" label="Our products" className="w-max">
-      <PanelFloor />
-      <Columns>
-        <Intro eyebrow="What we make" title="Our products" width={400}>
-          <p>Profiles, alloys and the dies that shape them, all developed and produced at our plant.</p>
-          <Link
-            href={`${CATALOGUE_PAGE}#${CATALOGUE_SECTION_ID}`}
-            className="mt-5 inline-flex items-center gap-2 font-semibold text-[#212121] underline decoration-[#FFB600] decoration-2 underline-offset-4 transition hover:text-[#9C6200]"
-          >
-            <Download className="size-4" aria-hidden /> Download catalogue
-          </Link>
-        </Intro>
-        {PRODUCTS.map((category, i) => {
-          // The API returns newest first, so this is the latest upload.
-          const product = products.find((p) => p.page === category.pageKey);
-          return (
-            <ProductCard
-              key={category.pageKey}
-              category={category}
-              index={i}
-              image={product?.image}
-              alt={product?.title}
-            />
-          );
-        })}
-      </Columns>
-    </Panel>
-  );
-});
-
-/* ---------------- industries ---------------- */
-
-export const IndustriesPanel = memo(function IndustriesPanel() {
-  return (
-    <Panel id="industries" label="Industries we serve" className="w-max">
-      <PanelFloor />
-      <Columns>
-        <Intro eyebrow="Where it goes" title="Industries we serve" width={400}>
-          <p>
-            Our profiles go into buildings, vehicles, aircraft, machinery, defence equipment and
-            renewable energy projects.
-          </p>
-        </Intro>
-        <ul className="grid flex-none grid-flow-col grid-rows-2 gap-2.5 self-end lg:gap-4">
-          {SEGMENTS.map((segment, i) => (
-            <li key={segment.href} className="nl-tile">
-              <Link
-                href={segment.href}
-                className="group relative block aspect-[5/6] overflow-hidden rounded-[20px] bg-neutral-800"
-              >
-                <Image
-                  src={segment.image}
-                  alt=""
-                  fill
-                  sizes="230px"
-                  className="object-cover transition duration-700 group-hover:scale-105"
-                />
-                <div aria-hidden className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/15 to-transparent" />
-                <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-2 p-3 lg:p-4">
-                  <div>
-                    <p className="text-[10px] font-semibold uppercase tracking-[0.3em] text-[#FFB600] lg:text-xs">
-                      {pad2(i + 1)}
-                    </p>
-                    <h3 className="mt-1 text-sm font-bold leading-tight text-white lg:text-lg">{segment.title}</h3>
-                  </div>
-                  <span className="hidden size-8 shrink-0 items-center justify-center rounded-full bg-white/15 text-white backdrop-blur-sm transition group-hover:bg-[#FFB600] group-hover:text-[#212121] sm:flex">
-                    <ArrowUpRight className="size-4" aria-hidden />
-                  </span>
-                </div>
-              </Link>
-            </li>
-          ))}
-          <li className="nl-tile">
-            <Link
-              href="/connect/contactus"
-              className="group flex aspect-[5/6] flex-col justify-between rounded-[20px] border border-[#212121]/10 bg-gradient-to-b from-[#FFE2A0] via-[#FFF0CF] to-[#F7F2E8] p-3 transition hover:border-[#FFB600] lg:p-5"
-            >
-              <p className="text-[10px] font-semibold uppercase tracking-[0.3em] text-[#9C6200] lg:text-xs">
-                Something else?
-              </p>
-              <div>
-                <h3 className="text-base font-extrabold leading-tight tracking-tight text-[#212121] lg:text-xl">
-                  Tell us what you&apos;re building
-                </h3>
-                <span className="mt-3 inline-flex items-center gap-1.5 text-sm font-semibold text-[#212121] group-hover:text-[#9C6200]">
-                  Contact us <ArrowRight className="size-4" aria-hidden />
-                </span>
-              </div>
-            </Link>
-          </li>
-        </ul>
       </Columns>
     </Panel>
   );

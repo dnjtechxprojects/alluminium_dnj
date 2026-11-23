@@ -18,8 +18,8 @@ import PageLoader from "@/components/PageLoader";
 /**
  * Which home page to show:
  * - "line":    the full-screen sideways walk down the production line, where
- *              the whole page (products, industries and contact included)
- *              scrolls horizontally and closes with its own footer.
+ *              the whole page (contact included) scrolls horizontally and
+ *              closes with its own footer.
  * - "classic": the earlier page with the hero, the process journey and the
  *              product, segment and contact sections stacked vertically.
  */

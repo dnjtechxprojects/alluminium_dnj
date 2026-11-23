@@ -496,11 +496,6 @@ html {
   }
 }
 
-/* Height left between the navbar and the floor line. */
-.nl-viewport {
-  --room: calc(100svh - var(--top) - var(--band) - var(--stage-h) * 0.07);
-}
-
 /* In the components layer so Tailwind utilities on the same element win. */
 @layer components {
   .nl-col {
@@ -510,14 +505,6 @@ html {
 
   .nl-caption {
     width: min(440px, calc(100vw - 2 * var(--gutter)));
-  }
-
-  .nl-card {
-    width: clamp(220px, min(22vw, calc((var(--room) - 250px) / 0.75)), 330px);
-  }
-
-  .nl-tile {
-    width: clamp(110px, min(max(15vw, 150px), calc((var(--room) - 60px) / 2.4)), 230px);
   }
 
   /* Chapter names standing behind the machines. */

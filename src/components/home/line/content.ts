@@ -93,7 +93,7 @@ export const STATIONS: Station[] = [
     id: "logs",
     chapter: "cast",
     title: "Log handling",
-    body: "An overhead crane lifts the finished logs out of the pit and lays them on a trolley, which takes them on to the billet oven.",
+    body: "An overhead crane lifts the finished logs out of the pit and lays them on a trolley, which takes them on to the multi-billet furnace.",
     specs: [
       { label: "Log diameter", value: "17 inch" },
       { label: "Moved by", value: "Crane and trolley" },
@@ -104,8 +104,8 @@ export const STATIONS: Station[] = [
   {
     id: "billet-oven",
     chapter: "extrude",
-    title: "Billet oven and shear",
-    body: "Each log goes into the billet oven through an opening sized to fit it. Once it is hot enough to shape, the shear cuts it into short billets, one per press stroke.",
+    title: "Multi-billet furnace and shear",
+    body: "Each log goes into the multi-billet furnace through an opening sized to fit it. Once it is hot enough to shape, the shear cuts it into short billets, one per press stroke.",
     specs: [
       { label: "Step 1", value: "Heat the log" },
       { label: "Step 2", value: "Shear into billets" },
@@ -201,7 +201,9 @@ export const STATIONS: Station[] = [
 
 export const HERO = {
   eyebrow: "Natraj Aluform · Surat, India",
-  lede: "Walk through our plant, from the scrap that comes in at the gate to the finished profiles that leave by sea and air. Every step happens under one roof, around India's largest 7500 MT extrusion press.",
+  lede: "Walk through our plant, from the scrap that comes in at the gate to the finished profiles that leave by sea and air. Every step happens under one roof.",
+  /** Shown on its own line under the lede, a step up in weight and size. */
+  highlight: "India's largest 7500 MT extrusion press.",
 };
 
 export const SUMMARY = {
@@ -209,46 +211,6 @@ export const SUMMARY = {
   title: "Made under one roof",
   body: "Melting, casting, extrusion, ageing and packing all happen in our own plant, so every profile is made to the same standard.",
 };
-
-export interface ProductCategory {
-  /** `page` value the admin stores on products for this category. */
-  pageKey: string;
-  label: string;
-  href: string;
-  blurb: string;
-}
-
-export const PRODUCTS: ProductCategory[] = [
-  {
-    pageKey: "EXTRUDEDPRODUCTS",
-    label: "Extruded Products",
-    href: "/product/extrudedproducts",
-    blurb: "Precision aluminium profiles for architectural, industrial and formwork use, from 100 mm up to 720 mm.",
-  },
-  {
-    pageKey: "NEWALLOY",
-    label: "New Alloy",
-    href: "/product/newalloy",
-    blurb: "Low-scandium Al-Mg-Sc alloys developed for high-stress structural parts in electric vehicles and aerospace.",
-  },
-  {
-    pageKey: "DIEMANUFACTURING",
-    label: "Mould Manufacturing",
-    href: "/product/mouldmanufacturing",
-    blurb: "Extrusion dies made in-house, up to 1000 mm in diameter, with capacity for over 700 moulds a month.",
-  },
-];
-
-// Same order and labels as the Segments menu.
-export const SEGMENTS = [
-  { title: "Building Construction", href: "/segments/buildingconstruction", image: "/images/buil1.png" },
-  { title: "Automobile", href: "/segments/automobile", image: "/images/auto1.png" },
-  { title: "Transportations", href: "/segments/transportations", image: "/images/trans1.png" },
-  { title: "Aerospace", href: "/segments/aerospace", image: "/images/aero3.png" },
-  { title: "Industrial", href: "/segments/industrial", image: "/images/ind1.png" },
-  { title: "Defense", href: "/segments/defense", image: "/images/def1.png" },
-  { title: "Renewable Energy", href: "/segments/renewableenergy", image: "/images/renew1.png" },
-];
 
 export const CONNECT = {
   eyebrow: "Start a project",

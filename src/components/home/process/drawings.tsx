@@ -126,6 +126,9 @@ function range(from: number, to: number, step: number) {
   return out;
 }
 
+/** End-on outline of a channel profile, 40 wide and 22 high, from its top-left corner. */
+const channel = (x: number, y: number) => `M${x} ${y}h5v17h30v-17h5v22h-40z`;
+
 function waves(from: number, to: number, y: number) {
   return range(from, to - 40, 40)
     .map((x) => `M${x} ${y}q10-6 20 0q10 6 20 0`)
@@ -199,21 +202,6 @@ function Callout({ x, y, tx, ty, end = false, children }: CalloutProps) {
         textAnchor={end ? "end" : "start"}
         className="np-label"
       >
-        {children}
-      </text>
-    </g>
-  );
-}
-
-function Dim({ x1, x2, y, children }: { x1: number; x2: number; y: number; children: string }) {
-  const mid = (x1 + x2) / 2;
-  const tw = children.length * 7.4 + 18;
-  return (
-    <g stroke={C.deep} strokeWidth={1.25}>
-      <path d={`M${x1} ${y - 9}V${y + 9}M${x2} ${y - 9}V${y + 9}M${x1} ${y}H${x2}`} />
-      <path d={`M${x1} ${y}l9 -4v8zM${x2} ${y}l-9 -4v8z`} fill={C.deep} />
-      <rect x={mid - tw / 2} y={y - 10} width={tw} height={20} rx={10} fill={C.paper} />
-      <text x={mid} y={y + 4.5} textAnchor="middle" className="np-dim-text">
         {children}
       </text>
     </g>
@@ -439,12 +427,6 @@ export function FurnaceDrawing({ t }: DrawingProps) {
       <Callout x={236} y={226} tx={26} ty={158}>
         Charging door
       </Callout>
-      <Callout x={392} y={252} tx={540} ty={140}>
-        Molten bath
-      </Callout>
-      <Callout x={690} y={211} tx={752} ty={178} end>
-        Nozzle · launder
-      </Callout>
     </Sheet>
   );
 }
@@ -516,12 +498,6 @@ export function CastingDrawing({ t }: DrawingProps) {
       <Callout x={630} y={234} tx={748} ty={188} end>
         Casting table
       </Callout>
-      <Callout x={290} y={262} tx={48} ty={306}>
-        Water-cooled liners
-      </Callout>
-      <Callout x={558} y={272} tx={748} ty={300} end>
-        Logs form
-      </Callout>
     </Sheet>
   );
 }
@@ -579,9 +555,6 @@ export function LogsDrawing({ t }: DrawingProps) {
       <Callout x={150} y={300} tx={56} ty={262}>
         Casting pit
       </Callout>
-      <Callout x={480} y={336} tx={440} ty={306} end>
-        Trolley
-      </Callout>
     </Sheet>
   );
 }
@@ -597,7 +570,7 @@ export function BilletOvenDrawing({ t }: DrawingProps) {
   const b2o = useShow(t, 0.8);
 
   return (
-    <Sheet w={820} label="Billet oven heating a log before the hot log shear cuts it into billets">
+    <Sheet w={820} label="Multi-billet furnace heating a log before the hot log shear cuts it into billets">
       {/* infeed: the log slides into the oven */}
       <path d="M10 314H196" />
       {[30, 70, 110, 150].map((x) => (
@@ -662,11 +635,9 @@ export function BilletOvenDrawing({ t }: DrawingProps) {
         <ellipse cx={804} cy={283} rx={5} ry={14} fill={C.hot} />
       </motion.g>
 
-      <Callout x={200} y={272} tx={30} ty={236}>
-        Billet-sized inlet
-      </Callout>
-      <Callout x={330} y={190} tx={240} ty={150}>
-        Billet oven
+      {/* runs left, clear of the furnace stack */}
+      <Callout x={330} y={190} tx={60} ty={150}>
+        Multi-billet furnace
       </Callout>
       <Callout x={666} y={198} tx={640} ty={166}>
         Hot log shear
@@ -760,18 +731,6 @@ export function PressDrawing({ t }: DrawingProps) {
         <rect x={743} y={259} width={46} height={18} fill={C.hot} stroke="none" />
       </motion.g>
 
-      <Callout x={80} y={236} tx={30} ty={150}>
-        Pusher
-      </Callout>
-      <Callout x={436} y={268} tx={410} ty={160}>
-        Ram
-      </Callout>
-      <Callout x={558} y={212} tx={530} ty={130}>
-        Container
-      </Callout>
-      <Callout x={649} y={198} tx={690} ty={150}>
-        Die
-      </Callout>
       <Callout x={880} y={258} tx={860} ty={220}>
         Profile
       </Callout>
@@ -860,10 +819,11 @@ export function QuenchDrawing({ t }: DrawingProps) {
 }
 
 export function PullerDrawing({ t }: DrawingProps) {
-  // the puller draws the profile out, counting billets, then the hot saw cuts
+  // the puller draws the profile out, its plate filling up as it goes, then
+  // the hot saw cuts
   const pullX = useSeg(t, 0, 0.72, -60, 260);
   const barScale = useTransform(pullX, (v) => (472 + v) / 824);
-  const count = useTransform(t, (v) => `Billet ${Math.min(3, Math.max(1, Math.floor(v / 0.24) + 1))} / 3`);
+  const fillW = useTransform(t, [0, 0.72], [0, 102]);
   const sawY = useTransform(t, [0.7, 0.8, 0.92], [44, 0, 44]);
   const spin = useTransform(t, [0, 1], [0, 1080]);
   const cut = useShow(t, 0.8);
@@ -899,23 +859,14 @@ export function PullerDrawing({ t }: DrawingProps) {
         <circle cx={436} cy={182} r={6} fill={C.body} />
         <circle cx={508} cy={182} r={6} fill={C.body} />
         <rect x={420} y={186} width={110} height={50} rx={5} fill={C.body} />
-        <text x={475} y={207} textAnchor="middle" className="np-plate">
+        <motion.rect x={424} y={190} width={fillW} height={42} rx={3} fill={C.gold} stroke="none" />
+        <text x={475} y={215} textAnchor="middle" className="np-plate">
           Puller
         </text>
-        <motion.text x={475} y={226} textAnchor="middle" className="np-label">
-          {count}
-        </motion.text>
         <path d="M500 236V298H472" strokeWidth={4} />
         <rect x={466} y={236} width={14} height={22} fill={C.ink} />
         <rect x={466} y={278} width={14} height={12} fill={C.ink} />
       </motion.g>
-
-      <Callout x={160} y={262} tx={36} ty={200}>
-        Hot saw · cut every 3 billets
-      </Callout>
-      <Callout x={660} y={292} tx={748} ty={336} end>
-        Run-out table
-      </Callout>
     </Sheet>
   );
 }
@@ -928,7 +879,6 @@ export function FinishSawDrawing({ t }: DrawingProps) {
   const spin = useTransform(t, [0, 1], [0, 900]);
   const pieceX = useSeg(t, 0.55, 0.85, -110, 0);
   const pieceOn = useShow(t, 0.55);
-  const dimOn = useShow(t, 0.8, 0.9);
 
   return (
     <Sheet w={900} label="Handling table and finish saw cutting a 600 mm channel bar into 4820 mm lengths">
@@ -957,11 +907,6 @@ export function FinishSawDrawing({ t }: DrawingProps) {
         <rect key={x} x={x} y={290} width={10} height={82} fill={C.panel} />
       ))}
       <motion.rect style={{ x: pieceX, opacity: pieceOn }} x={690} y={258} width={204} height={20} fill={C.steel} />
-      <motion.g style={{ opacity: dimOn }}>
-        <Dim x1={690} x2={894} y={232}>
-          4820 mm
-        </Dim>
-      </motion.g>
 
       {/* cross-section of the cut bar */}
       <motion.g style={{ scale: inset, opacity: insetOn }}>
@@ -969,11 +914,8 @@ export function FinishSawDrawing({ t }: DrawingProps) {
         <circle cx={790} cy={120} r={72} fill={C.body} />
         <path d="M740 90V146H840V90H828V134H752V90Z" fill={C.steel} />
         <path d={hatch(740, 134, 840, 146, 6)} strokeWidth={1} opacity={0.35} />
-        <Dim x1={740} x2={840} y={168}>
-          600 mm
-        </Dim>
         <text x={790} y={34} textAnchor="middle" className="np-label">
-          Section · channel bar
+          Section
         </text>
       </motion.g>
 
@@ -997,7 +939,6 @@ export function AgeingDrawing({ t }: DrawingProps) {
   const running = useShow(t, 0.74, 0.8);
   const temp = useCount(t, 0.74, 0.92, 30, 190, "°C");
   const hours = useCount(t, 0.76, 0.98, 0, 8, " HRS");
-  const ends = range(78, 216, 32);
 
   return (
     <Sheet w={820} label="Basket of profiles lifted into the ageing oven, held at 190°C for 8 hours">
@@ -1019,10 +960,16 @@ export function AgeingDrawing({ t }: DrawingProps) {
         <path d="M150 120L64 150M150 120L236 150" strokeWidth={1.5} />
         <rect x={60} y={150} width={180} height={10} fill={C.panel} />
         <rect x={60} y={160} width={180} height={104} fill={C.body} />
-        {[176, 206, 236].map((y) =>
-          ends.map((x) => <rect key={`${x}-${y}`} x={x} y={y} width={20} height={16} fill={C.steel} />),
-        )}
-        <path d={vlines(60, 241, 45, 160, 264)} strokeWidth={1.25} />
+        {/* the cut channel lengths from the finish saw, seen end-on and
+            stacked in layers on battens */}
+        {[170, 202, 234].map((y) => (
+          <g key={y}>
+            {[86, 196].map((x) => (
+              <rect key={x} x={x} y={y + 22} width={18} height={y === 234 ? 8 : 10} fill={C.panel} strokeWidth={1.25} />
+            ))}
+            <path d={range(64, 196, 44).map((x) => channel(x, y)).join("")} fill={C.steel} strokeWidth={1.5} />
+          </g>
+        ))}
       </motion.g>
 
       {/* shutter rolls down over the opening */}
@@ -1114,9 +1061,6 @@ export function PackingDrawing({ t }: DrawingProps) {
       <Callout x={205} y={229} tx={140} ty={196}>
         Packing
       </Callout>
-      <Callout x={520} y={248} tx={430} ty={196}>
-        Bundles ready
-      </Callout>
     </Sheet>
   );
 }
@@ -1140,7 +1084,6 @@ export function DispatchDrawing({ t }: DrawingProps) {
   const truckX = useTransform(t, [0, 0.28, 0.62, 1], [-320, 0, 0, 340], { ease: easeInOut });
   const truckOn = useTransform(t, [0.84, 0.97], [1, 0]);
   const roll = useRoll(truckX, 24);
-  const labelOn = useTransform(t, [0.3, 0.36, 0.6, 0.66], [0, 1, 1, 0]);
   const moving = useTransform(t, [0, 0.04, 0.24, 0.28, 0.62, 0.68, 0.95, 1], [0, 1, 1, 0, 0, 1, 1, 0]);
   const lift = useSeg(t, 0.54, 0.66, 0, -56);
 
@@ -1174,11 +1117,6 @@ export function DispatchDrawing({ t }: DrawingProps) {
         <Wheel cx={164} cy={348} roll={roll} />
         <Wheel cx={410} cy={348} roll={roll} />
         <Wheel cx={516} cy={348} roll={roll} />
-      </motion.g>
-      <motion.g style={{ opacity: labelOn }}>
-        <Callout x={260} y={238} tx={200} ty={190}>
-          Loaded on site
-        </Callout>
       </motion.g>
     </Sheet>
   );
@@ -1246,9 +1184,6 @@ export function ShippingDrawing({ t }: DrawingProps) {
           <rect key={x} x={x} y={264} width={58} height={26} fill={fill} />
         ))}
         <motion.rect style={{ y: crateY }} x={448} y={200} width={58} height={26} fill={C.crate} />
-        <Callout x={556} y={290} tx={590} ty={236}>
-          Sea freight
-        </Callout>
       </motion.g>
 
       {/* water covers the hull below the waterline */}
