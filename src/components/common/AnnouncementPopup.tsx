@@ -11,13 +11,16 @@ import { PAPER_COLOR, PaperTexture } from "@/components/common/PaperBackground";
  * a visitor lands on has loaded. To run a new announcement, change the copy
  * below and bump STORAGE_KEY so visitors who closed the old one see it too.
  */
-const STORAGE_KEY = "na-announcement:mivan-channel-profiles:v1";
+const STORAGE_KEY = "na-announcement:mivan-channel-profiles:v2";
 const SHOW_AFTER_MS = 1200;
 
 const COPY = {
   tag: "We're making",
   titleAccent: "Mivan",
-  title: "Channel Profiles!",
+  title: "Channel Profiles",
+  lineLead: "with",
+  lineAccent: "India's largest",
+  lineTail: "extrusion line",
   subtitle: "Aluminium Formwork Technology",
   highlight: "Precision extruded in aluminium",
   closing: "for Faster, Stronger Construction",
@@ -156,8 +159,8 @@ function MivanDrawing() {
       {/* close-up of the channel profile that frames each panel */}
       <path d="M302 62L326 70" stroke={C.muted} strokeWidth={1.25} strokeDasharray="4 3" />
       <circle cx={366} cy={74} r={40} fill={C.body} />
-      <path d="M342 58V90H390V58H380V62H386V86H346V62H352V58Z" fill={C.steel} />
-      <path d="M346 86H386" strokeWidth={1} opacity={0.4} />
+      {/* plain channel seen end-on, open at the top like a U: two legs on a flat web */}
+      <path d="M336 63V85H396V63H392V81H340V63Z" fill={C.steel} />
       <text
         x={366}
         y={128}
@@ -259,6 +262,13 @@ export default function AnnouncementPopup() {
               </span>
               <span className="mt-1 block text-[28px] font-extrabold leading-[1.1] tracking-tight sm:text-[34px]">
                 <span className="text-[#9C6200]">{COPY.titleAccent}</span> {COPY.title}
+              </span>
+              <span className="mt-1 block text-lg font-bold leading-snug sm:text-[22px]">
+                {COPY.lineLead}{" "}
+                <span className="bg-gradient-to-r from-[#FFB600]/55 to-[#FFB600]/25 px-1">
+                  {COPY.lineAccent}
+                </span>{" "}
+                {COPY.lineTail}
               </span>
               <span className="mt-1 block text-right text-xs font-medium text-[#6B665C] sm:text-[13px]">
                 {COPY.subtitle}

@@ -14,7 +14,6 @@ import {
   PullerDrawing,
   QuenchDrawing,
   ScrapDrawing,
-  ShippingDrawing,
 } from "./drawings";
 
 export const CHAPTERS = [
@@ -163,16 +162,6 @@ export const STATIONS: Station[] = [
     material: "Shipment",
     Drawing: DispatchDrawing,
     width: 760,
-  },
-  {
-    id: "shipping",
-    chapter: "deliver",
-    title: "By Sea & By Air",
-    body: "From the plant, orders travel on by sea freight and by air freight.",
-    chips: ["Sea freight", "Air freight"],
-    material: "Shipment",
-    Drawing: ShippingDrawing,
-    width: 900,
   },
 ];
 

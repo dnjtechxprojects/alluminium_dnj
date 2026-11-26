@@ -73,10 +73,12 @@ interface Bounds {
 /**
  * A stage's progress from the track position under the middle of the screen:
  * 0 while its left edge is still a quarter of its width right of centre,
- * 1 once about 70% of it has passed the middle.
+ * 1 once about 70% of it has passed the middle. It isn't capped at 1, so a
+ * drawing can carry on into the next panel (the dispatch truck drives on to
+ * the finish flag); the stage's own `t` is this capped at 1.
  */
-const stageProgress = (center: number, b: Bounds | undefined) =>
-  b && b.width ? clamp01(((center - b.left) / b.width + 0.25) / 0.95) : 0;
+const stageRun = (center: number, b: Bounds | undefined) =>
+  b && b.width ? Math.max(0, ((center - b.left) / b.width + 0.25) / 0.95) : 0;
 
 /** Fade-and-rise for one line of a stage card, starting at `delay`. */
 function useEnter(t: MotionValue<number>, delay: number) {
@@ -411,8 +413,10 @@ function StationPanel({ station, index, center, boundsRef, live }: StationPanelP
   const { Drawing } = station;
   const headingId = `station-${station.id}`;
 
-  const scrolled = useTransform(center, (c) => stageProgress(c, boundsRef.current?.[index]));
+  const run = useTransform(center, (c) => stageRun(c, boundsRef.current?.[index]));
+  const scrolled = useTransform(run, (v) => Math.min(1, v));
   const t = useStageProgress(scrolled);
+  const reduce = useReducedMotion();
 
   // The card and the big stage number drift against the drawing for depth.
   const cardX = useTransform(t, [0, 1], [56, -56]);
@@ -440,7 +444,7 @@ function StationPanel({ station, index, center, boundsRef, live }: StationPanelP
       </motion.span>
 
       <div className="absolute inset-x-0 bottom-12" style={{ height: "var(--stage-h)" }}>
-        <Drawing t={t} />
+        <Drawing t={t} run={reduce ? undefined : run} />
       </div>
 
       <motion.div

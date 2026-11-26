@@ -81,10 +81,12 @@ interface Bounds {
 /**
  * A machine's progress from the track position under the middle of the
  * screen: 0 while its left edge is still a quarter of its width right of
- * centre, 1 once about 70% of it has passed the middle.
+ * centre, 1 once about 70% of it has passed the middle. It isn't capped at 1,
+ * so a drawing can carry on into the next panel (the dispatch truck drives on
+ * to the finish flag); the stage's own `t` is this capped at 1.
  */
-const stageProgress = (center: number, b: Bounds | undefined) =>
-  b && b.width ? clamp01(((center - b.left) / b.width + 0.25) / 0.95) : 0;
+const stageRun = (center: number, b: Bounds | undefined) =>
+  b && b.width ? Math.max(0, ((center - b.left) / b.width + 0.25) / 0.95) : 0;
 
 /** Where the track should stop to show a panel: stations centred, the rest from their left edge. */
 function targetFor(i: number, b: Bounds | undefined, vw: number) {
@@ -415,7 +417,8 @@ const StationPanel = memo(function StationPanel({
   const headingId = `line-station-${station.id}`;
   const opensChapter = STATIONS.findIndex((s) => s.chapter === station.chapter) === step;
 
-  const scrolled = useTransform(center, (c) => stageProgress(c, boundsRef.current?.[panel]));
+  const run = useTransform(center, (c) => stageRun(c, boundsRef.current?.[panel]));
+  const scrolled = useTransform(run, (v) => Math.min(1, v));
   const finished = useMotionValue(1);
   // Visitors who ask for reduced motion see each machine in its finished state.
   const t = reduce ? finished : scrolled;
@@ -465,7 +468,7 @@ const StationPanel = memo(function StationPanel({
       </motion.span>
 
       <div className="absolute inset-x-0 bottom-[var(--band)]" style={{ height: "var(--stage-h)" }}>
-        <Drawing t={t} />
+        <Drawing t={t} run={reduce ? undefined : run} />
       </div>
 
       {/* Phones show one fixed caption instead (see PhoneCaption): their
@@ -476,7 +479,7 @@ const StationPanel = memo(function StationPanel({
         className="nl-caption absolute left-[var(--gutter)] z-10 hidden lg:block"
       >
         <motion.div style={{ opacity: captionOpacity, y: captionY }}>
-          <StepCard station={station} step={step} headingId={headingId} />
+          <StepCard station={station} headingId={headingId} />
         </motion.div>
       </motion.div>
     </article>
@@ -484,23 +487,15 @@ const StationPanel = memo(function StationPanel({
 });
 
 /** A step's caption: what happens at this machine, and its key figures. */
-function StepCard({ station, step, headingId }: { station: Station; step: number; headingId?: string }) {
+function StepCard({ station, headingId }: { station: Station; headingId?: string }) {
   return (
     <div className="rounded-[22px] border border-[#212121]/10 bg-[#F8F7F3]/90 p-4 shadow-[0_24px_48px_-32px_rgba(33,33,33,0.45)] sm:p-5 lg:bg-[#F8F7F3]/80 lg:p-6 lg:backdrop-blur-md">
-      <p className="flex items-center gap-2.5 text-[11px] font-semibold uppercase tracking-[0.26em] text-[#9C6200]">
-        <span className="tabular-nums">Step {pad2(step + 1)}</span>
-        <span aria-hidden className="h-px w-5 bg-[#9C6200]/40" />
-        <span>{chapterOf(station.chapter).label}</span>
-      </p>
       <h3
         id={headingId}
-        className="mt-2 text-[clamp(1.35rem,min(2.6vw,4.6svh),2.15rem)] font-extrabold leading-[1.1] tracking-tight text-[#212121]"
+        className="text-[clamp(1.35rem,min(2.6vw,4.6svh),2.15rem)] font-extrabold leading-[1.1] tracking-tight text-[#212121]"
       >
         {station.title}
       </h3>
-      <p className="mt-2.5 text-[14px] leading-relaxed text-[#4a5565] sm:text-[15px] lg:text-base">
-        {station.body}
-      </p>
       <dl className="mt-3.5 grid grid-cols-2 gap-x-4 gap-y-2 border-t border-[#212121]/10 pt-3 [@media(max-height:600px)]:hidden">
         {station.specs.map((spec) => (
           <div key={spec.label} className={station.specs.length === 1 ? "col-span-2" : undefined}>
@@ -550,7 +545,7 @@ function PhoneCaption({ step, panel }: { step: number; panel: number }) {
             transition={{ duration: 0.35, ease: "easeOut" }}
             className="absolute inset-x-0 top-0"
           >
-            <StepCard station={STATIONS[step]} step={step} />
+            <StepCard station={STATIONS[step]} />
           </motion.div>
         )}
       </AnimatePresence>

@@ -38,7 +38,6 @@ const C = {
   crate: "#FFE3A3",
   warm: "#FFF1D2",
   lit: "#FFF0C7",
-  sea: "#E8EFF2",
 };
 
 type Progress = MotionValue<number>;
@@ -46,6 +45,12 @@ type Progress = MotionValue<number>;
 export interface DrawingProps {
   /** Scroll progress of this stage, 0 → 1. */
   t: Progress;
+  /**
+   * The same progress carried on past 1 while the line keeps scrolling, for
+   * motion that runs on into the next sheet: the dispatch truck drives on to
+   * the finish flag with it. A sheet shown on its own doesn't get it.
+   */
+  run?: Progress;
 }
 
 /* ---------- motion helpers ---------- */
@@ -129,24 +134,15 @@ function range(from: number, to: number, step: number) {
 /** End-on outline of a channel profile, 40 wide and 22 high, from its top-left corner. */
 const channel = (x: number, y: number) => `M${x} ${y}h5v17h30v-17h5v22h-40z`;
 
-function waves(from: number, to: number, y: number) {
-  return range(from, to - 40, 40)
-    .map((x) => `M${x} ${y}q10-6 20 0q10 6 20 0`)
-    .join("");
-}
-
 /* ---------- shared parts ---------- */
 
 interface SheetProps {
   w: number;
   label: string;
-  /** Stretch of floor to draw; the shipping sheets swap part of it for water. */
-  floorFrom?: number;
-  floorTo?: number;
   children?: ReactNode;
 }
 
-export function Sheet({ w, label, floorFrom = 0, floorTo = w, children }: SheetProps) {
+export function Sheet({ w, label, children }: SheetProps) {
   return (
     <svg
       viewBox={`0 0 ${w} ${VB_H}`}
@@ -159,18 +155,16 @@ export function Sheet({ w, label, floorFrom = 0, floorTo = w, children }: SheetP
       strokeLinecap="round"
       strokeLinejoin="round"
     >
-      {floorTo > floorFrom && (
-        <g>
-          <path d={`M${floorFrom} ${FLOOR}H${floorTo}`} />
-          <path
-            d={range(floorFrom + 8, floorTo - 2, 16)
-              .map((x) => `M${x} ${FLOOR + 3}l-10 13`)
-              .join("")}
-            strokeWidth={1}
-            opacity={0.25}
-          />
-        </g>
-      )}
+      <g>
+        <path d={`M0 ${FLOOR}H${w}`} />
+        <path
+          d={range(8, w - 2, 16)
+            .map((x) => `M${x} ${FLOOR + 3}l-10 13`)
+            .join("")}
+          strokeWidth={1}
+          opacity={0.25}
+        />
+      </g>
       {children}
     </svg>
   );
@@ -910,11 +904,12 @@ export function FinishSawDrawing({ t }: DrawingProps) {
 
       {/* cross-section of the cut bar */}
       <motion.g style={{ scale: inset, opacity: insetOn }}>
-        <path d="M752 190V256" stroke={C.muted} strokeWidth={1.25} strokeDasharray="4 3" />
+        <path d="M790 198V256" stroke={C.muted} strokeWidth={1.25} strokeDasharray="4 3" />
         <circle cx={790} cy={120} r={72} fill={C.body} />
         <path d="M740 90V146H840V90H828V134H752V90Z" fill={C.steel} />
         <path d={hatch(740, 134, 840, 146, 6)} strokeWidth={1} opacity={0.35} />
-        <text x={790} y={34} textAnchor="middle" className="np-label">
+        {/* dx cancels the trailing letter-spacing so the letters sit on the circle's centre */}
+        <text x={790} y={34} dx="0.07em" textAnchor="middle" className="np-label">
           Section
         </text>
       </motion.g>
@@ -1079,13 +1074,35 @@ function LoadRow({ t, at, y }: { t: Progress; at: number; y: number }) {
   );
 }
 
-export function DispatchDrawing({ t }: DrawingProps) {
-  // empty truck pulls in, gets loaded, then leaves through the gate
-  const truckX = useTransform(t, [0, 0.28, 0.62, 1], [-320, 0, 0, 340], { ease: easeInOut });
-  const truckOn = useTransform(t, [0.84, 0.97], [1, 0]);
+// The end-of-line sheet follows the dispatch sheet directly and at the same
+// scale, so its finish flag stands at 760 + FLAG_X in dispatch units. The
+// truck parks with its front bumper (x 556 on the sheet) just short of it.
+const DISPATCH_W = 760;
+const FLAG_X = 478;
+const PARKED_X = DISPATCH_W + FLAG_X - 22 - 556;
+// Stops on the truck's trip, in stage progress: it parks at the flag as the
+// flag nears the middle of the screen, then disappears.
+const AT_FLAG = 1.88;
+const GONE = 2;
+
+export function DispatchDrawing({ t, run }: DrawingProps) {
+  // Without `run` (the sheet shown on its own) the trip is squeezed into 0–1.
+  const squeezed = useTransform(t, (v) => v * GONE);
+  const trip = run ?? squeezed;
+
+  // empty truck pulls in and is loaded, leaves through the gate, then drives
+  // on to the finish flag on the next sheet and disappears there
+  const truckX = useTransform(trip, [0, 0.28, 0.62, AT_FLAG], [-320, 0, 0, PARKED_X], {
+    ease: easeInOut,
+  });
+  const truckOn = useTransform(trip, [AT_FLAG + 0.03, GONE], [1, 0]);
   const roll = useRoll(truckX, 24);
-  const moving = useTransform(t, [0, 0.04, 0.24, 0.28, 0.62, 0.68, 0.95, 1], [0, 1, 1, 0, 0, 1, 1, 0]);
-  const lift = useSeg(t, 0.54, 0.66, 0, -56);
+  const moving = useTransform(
+    trip,
+    [0, 0.04, 0.24, 0.28, 0.62, 0.68, AT_FLAG - 0.08, AT_FLAG],
+    [0, 1, 1, 0, 0, 1, 1, 0],
+  );
+  const lift = useSeg(trip, 0.54, 0.66, 0, -56);
 
   return (
     <Sheet w={760} label="Truck loaded at the plant and leaving through the gate">
@@ -1110,8 +1127,8 @@ export function DispatchDrawing({ t }: DrawingProps) {
         />
         <rect x={52} y={318} width={424} height={12} rx={2} fill={C.panel} />
         <rect x={52} y={302} width={410} height={16} fill={C.panel} />
-        <LoadRow t={t} at={0.3} y={270} />
-        <LoadRow t={t} at={0.42} y={238} />
+        <LoadRow t={trip} at={0.3} y={270} />
+        <LoadRow t={trip} at={0.42} y={238} />
         <Cab x={180} />
         <Wheel cx={104} cy={348} roll={roll} />
         <Wheel cx={164} cy={348} roll={roll} />
@@ -1122,118 +1139,14 @@ export function DispatchDrawing({ t }: DrawingProps) {
   );
 }
 
-export function ShippingDrawing({ t }: DrawingProps) {
-  // container lowered onto the ship, the ship sails, the plane takes off
-  const crateY = useSeg(t, 0, 0.35, 0, 38);
-  const cableEnd = useTransform(t, [0, 0.35, 0.45], [200, 238, 150], { ease: easeInOut });
-  const shipX = useSeg(t, 0.45, 1, 0, 260);
-  const route = useSeg(t, 0.3, 0.85, 0, 1);
-  const planeX = useSeg(t, 0.3, 0.85, -470, 0);
-  const planeY = useSeg(t, 0.3, 0.85, 160, 0);
-  const planeTilt = useTransform(t, [0.3, 0.7, 0.85], [-14, -10, 0]);
-  const planeOn = useShow(t, 0.28, 0.33);
-  const landed = useShow(t, 0.84, 0.9);
-
-  return (
-    <Sheet w={900} floorTo={330} label="Orders leave by sea freight and by air freight">
-      {/* quay edge */}
-      <path d="M330 372V400" />
-      <path d={hatch(300, 372, 330, 400, 8)} strokeWidth={1} opacity={0.25} />
-
-      {/* containers waiting on the quay */}
-      <rect x={34} y={320} width={110} height={52} fill={C.crate} />
-      <path d={vlines(48, 144, 14, 324, 368)} strokeWidth={1} opacity={0.35} />
-      <rect x={58} y={268} width={110} height={52} fill={C.body} />
-      <path d={vlines(72, 168, 14, 272, 316)} strokeWidth={1} opacity={0.35} />
-
-      {/* air route draws itself as the plane climbs */}
-      <motion.path
-        style={{ pathLength: route, opacity: planeOn }}
-        d="M150 250C280 120 470 92 618 94"
-        stroke={C.deep}
-        strokeWidth={1.5}
-        opacity={0.6}
-      />
-
-      {/* ship, with the new container riding on deck */}
-      <motion.g style={{ x: shipX }}>
-        <path d="M370 316H806L776 376H404Z" fill={C.body} />
-        <path d="M384 334H796" stroke={C.deep} strokeWidth={3} />
-        <rect x={722} y={240} width={58} height={76} rx={3} fill={C.panel} />
-        <path d="M732 256H770M732 272H770" strokeWidth={1.5} />
-        <rect x={744} y={218} width={18} height={22} fill={C.body} />
-        {(
-          [
-            [404, C.body],
-            [464, C.crate],
-            [524, C.steel],
-            [584, C.body],
-            [644, C.crate],
-          ] as const
-        ).map(([x, fill]) => (
-          <rect key={x} x={x} y={290} width={58} height={26} fill={fill} />
-        ))}
-        {(
-          [
-            [434, C.steel],
-            [494, C.body],
-            [554, C.crate],
-            [614, C.steel],
-          ] as const
-        ).map(([x, fill]) => (
-          <rect key={x} x={x} y={264} width={58} height={26} fill={fill} />
-        ))}
-        <motion.rect style={{ y: crateY }} x={448} y={200} width={58} height={26} fill={C.crate} />
-      </motion.g>
-
-      {/* water covers the hull below the waterline */}
-      <rect x={331} y={344} width={569} height={56} fill={C.sea} stroke="none" />
-      <g className="np-sway np-anim" stroke={C.water} strokeWidth={1.5}>
-        <path d={waves(340, 900, 350)} />
-        <path d={waves(360, 900, 368)} opacity={0.6} />
-      </g>
-
-      {/* quay crane */}
-      <path d="M232 372L252 122M312 372L292 122" strokeWidth={3} />
-      <path d="M240 260H304M246 190H298" strokeWidth={1.5} />
-      <rect x={244} y={122} width={52} height={26} rx={3} fill={C.panel} />
-      <motion.line x1={477} y1={118} x2={477} y2={cableEnd} strokeWidth={1.5} />
-      <rect x={176} y={110} width={360} height={12} fill={C.body} />
-      <rect x={464} y={122} width={26} height={12} fill={C.panel} />
-
-      {/* plane */}
-      <motion.g style={{ x: planeX, y: planeY, rotate: planeTilt, opacity: planeOn }}>
-        <path d="M704 92L688 132H706L744 94Z" fill={C.panel} />
-        <path d="M640 92Q640 80 654 80H772Q794 80 804 92Q794 104 772 104H654Q640 104 640 92Z" fill={C.body} />
-        <path d="M708 84L692 58H708L740 86Z" fill={C.panel} />
-        <path d="M654 82L642 58H656L676 82Z" fill={C.panel} />
-        <path d={range(700, 776, 14).map((x) => `M${x} 90h4`).join("")} strokeWidth={2.5} />
-      </motion.g>
-
-      <motion.g style={{ opacity: landed }}>
-        <Callout x={740} y={104} tx={780} ty={160}>
-          Air freight
-        </Callout>
-      </motion.g>
-    </Sheet>
-  );
-}
-
 export function EndDrawing() {
   return (
-    <Sheet w={640} floorFrom={320} label="End of the production line">
-      {/* open water continues from the port, then the far quay */}
-      <rect x={-1} y={344} width={321} height={56} fill={C.sea} stroke="none" />
-      <g className="np-sway np-anim" stroke={C.water} strokeWidth={1.5}>
-        <path d={waves(0, 320, 350)} />
-        <path d={waves(20, 320, 368)} opacity={0.6} />
-      </g>
-      <path d="M320 372V400" />
-      <path d={hatch(320, 372, 350, 400, 8)} strokeWidth={1} opacity={0.25} />
-      <rect x={478} y={200} width={6} height={172} fill={C.ink} />
-      <rect x={484} y={202} width={72} height={40} fill={C.body} />
+    <Sheet w={640} label="End of the production line">
+      {/* finish flag, where the dispatch truck ends its trip */}
+      <rect x={FLAG_X} y={200} width={6} height={172} fill={C.ink} />
+      <rect x={FLAG_X + 6} y={202} width={72} height={40} fill={C.body} />
       <path
-        d="M484 202h18v20h-18zM520 202h18v20h-18zM502 222h18v20h-18zM538 222h18v20h-18z"
+        d={`M${FLAG_X + 6} 202h18v20h-18zm36 0h18v20h-18zm-18 20h18v20h-18zm36 0h18v20h-18z`}
         fill={C.ink}
         stroke="none"
       />

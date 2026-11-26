@@ -194,7 +194,7 @@ export const SummaryPanel = memo(function SummaryPanel() {
       </div>
       <PanelFloor left="calc(var(--u) * 640)" />
 
-      {/* Kept above the finish flag on the quay. */}
+      {/* Kept above the finish flag, where the dispatch truck stops. */}
       <Columns bottom="calc(var(--stage-h) * 0.43)">
         <Intro eyebrow={SUMMARY.eyebrow} title={SUMMARY.title} width={460}>
           <p>{SUMMARY.body}</p>
