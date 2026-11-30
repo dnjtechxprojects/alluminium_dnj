@@ -67,6 +67,18 @@ const speedFor = (vw: number) => (vw >= 1024 ? 1.4 : 1);
 const noSubscribe = () => () => {};
 const isCoarsePointer = () => window.matchMedia("(pointer: coarse)").matches;
 
+/**
+ * Phones and tablets (the same breakpoint as the phone caption) see only part
+ * of each machine, so they use the stations' phone timing and stops.
+ */
+const NARROW_QUERY = "(max-width: 1023px)";
+const subscribeNarrow = (onChange: () => void) => {
+  const query = window.matchMedia(NARROW_QUERY);
+  query.addEventListener("change", onChange);
+  return () => query.removeEventListener("change", onChange);
+};
+const isNarrow = () => window.matchMedia(NARROW_QUERY).matches;
+
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 const clamp01 = (v: number) => clamp(v, 0, 1);
 
@@ -88,16 +100,81 @@ interface Bounds {
 const stageRun = (center: number, b: Bounds | undefined) =>
   b && b.width ? Math.max(0, ((center - b.left) / b.width + 0.25) / 0.95) : 0;
 
-/** Where the track should stop to show a panel: stations centred, the rest from their left edge. */
+/**
+ * The same on phones and tablets, read off the station's phone track: where
+ * the middle of the screen is on the sheet, in drawing units, gives the
+ * progress directly.
+ */
+function phoneRun(center: number, b: Bounds | undefined, station: Station) {
+  if (!b || !b.width) return 0;
+  const x = ((center - b.left) / b.width) * station.width;
+  const track = station.phone.track;
+  if (x <= track[0][0]) return track[0][1];
+  for (let k = 1; k < track.length; k++) {
+    const [x1, t1] = track[k];
+    if (x <= x1) {
+      const [x0, t0] = track[k - 1];
+      return t0 + ((t1 - t0) * (x - x0)) / (x1 - x0);
+    }
+  }
+  return track[track.length - 1][1];
+}
+
+/**
+ * Where the track should stop to show a panel: stations centred (on phones,
+ * at their phone stop), the rest from their left edge.
+ */
 function targetFor(i: number, b: Bounds | undefined, vw: number) {
   if (!b) return 0;
-  return PANELS[i].kind === "station" ? b.left + b.width / 2 - vw / 2 : b.left;
+  const { kind, station } = PANELS[i];
+  if (kind !== "station" || !station) return b.left;
+  const middle = vw < 1024 ? (station.phone.stop / station.width) * b.width : b.width / 2;
+  return b.left + middle - vw / 2;
+}
+
+/** A place the next/previous buttons stop at. */
+interface Stop {
+  pos: number;
+  label: string;
+}
+
+/**
+ * Every stop along the track: one per panel, plus one for each column of the
+ * summary and contact panels that doesn't fit on screen from the stop before
+ * it. Phones lay those columns out one screen each, and without their own
+ * stops the buttons jumped straight past them.
+ */
+function measureStops(track: HTMLElement, bounds: Bounds[], vw: number, distance: number): Stop[] {
+  const trackLeft = track.getBoundingClientRect().left;
+  const stops: Stop[] = [];
+  const panels = track.querySelectorAll<HTMLElement>("[data-panel]");
+  panels.forEach((panel, i) => {
+    const b = bounds[i];
+    let last = clamp(targetFor(i, b, vw), 0, distance);
+    stops.push({ pos: last, label: PANELS[i].label });
+
+    const cols = Array.from(panel.querySelectorAll<HTMLElement>("[data-stop]"));
+    if (!b || cols.length < 2) return;
+    const lefts = cols.map((col) => col.getBoundingClientRect().left - trackLeft);
+    // The first column sits one gutter in from the panel's edge.
+    const pad = lefts[0] - b.left;
+    cols.forEach((col, k) => {
+      if (k === 0) return;
+      const hidden = lefts[k] + col.offsetWidth + pad - (last + vw);
+      // Skip columns that are already (almost) entirely on screen.
+      if (hidden <= col.offsetWidth * 0.2) return;
+      last = clamp(lefts[k] - pad, 0, distance);
+      stops.push({ pos: last, label: col.dataset.stop || PANELS[i].label });
+    });
+  });
+  return stops.sort((a, b) => a.pos - b.pos);
 }
 
 export default function HomeLine() {
   const sectionRef = useRef<HTMLElement>(null);
   const trackRef = useRef<HTMLDivElement>(null);
   const bounds = useRef<Bounds[]>([]);
+  const stops = useRef<Stop[]>([]);
   const speedRef = useRef(1);
   const reduce = useReducedMotion() ?? false;
   const depth = reduce ? 0 : 1;
@@ -105,6 +182,7 @@ export default function HomeLine() {
   const [geom, setGeom] = useState({ distance: 0, speed: 1 });
   const [active, setActive] = useState(0);
   const coarse = useSyncExternalStore(noSubscribe, isCoarsePointer, () => false);
+  const narrow = useSyncExternalStore(subscribeNarrow, isNarrow, () => false);
 
   const distanceMV = useMotionValue(0);
   const viewportMV = useMotionValue(0);
@@ -134,6 +212,13 @@ export default function HomeLine() {
   const [ended, setEnded] = useState(false);
   useMotionValueEvent(progress, "change", (p) => setEnded(p > 0.995));
 
+  // The next button names the stop it goes to.
+  const [nextLabel, setNextLabel] = useState<string | undefined>(PANELS[1].label);
+  const updateNext = useCallback((p: number) => {
+    setNextLabel(stops.current.find((s) => s.pos > p + 8)?.label);
+  }, []);
+  useMotionValueEvent(pos, "change", updateNext);
+
   /* ---- measuring ---- */
 
   useEffect(() => {
@@ -154,6 +239,7 @@ export default function HomeLine() {
       const vw = window.innerWidth;
       const d = Math.max(0, track.offsetWidth - vw);
       speedRef.current = speedFor(vw);
+      stops.current = measureStops(track, bounds.current, vw, d);
       distanceMV.set(d);
       viewportMV.set(vw);
       setGeom({ distance: d, speed: speedRef.current });
@@ -161,6 +247,7 @@ export default function HomeLine() {
       // instead of gliding there through every machine.
       pos.jump(scrollYProgress.get() * d);
       updateActive(pos.get() + vw / 2);
+      updateNext(pos.get());
     };
 
     measure();
@@ -171,7 +258,7 @@ export default function HomeLine() {
       observer.disconnect();
       window.removeEventListener("resize", measure);
     };
-  }, [distanceMV, viewportMV, pos, scrollYProgress, updateActive]);
+  }, [distanceMV, viewportMV, pos, scrollYProgress, updateActive, updateNext]);
 
   /* ---- moving around ---- */
 
@@ -246,8 +333,7 @@ export default function HomeLine() {
     (dir: 1 | -1) => {
       // Pressed again mid-glide: carry on from where that glide is going.
       const p = glide.current ? glideTo.current : currentPos();
-      const vw = window.innerWidth;
-      const targets = bounds.current.map((b, i) => clamp(targetFor(i, b, vw), 0, distanceMV.get()));
+      const targets = stops.current.map((s) => s.pos);
       const next =
         dir > 0
           ? targets.findIndex((t) => t > p + 8)
@@ -295,7 +381,6 @@ export default function HomeLine() {
   const activeDef = PANELS[active];
   const activeStep = activeDef?.step ?? (active > STATIONS.length ? STATIONS.length - 1 : -1);
   const current = activeStep >= 0 ? STATIONS[activeStep] : null;
-  const nextDef = PANELS[active + 1];
 
   return (
     <section
@@ -348,10 +433,11 @@ export default function HomeLine() {
                     live={Math.abs(i - active) <= 1}
                     reduce={reduce}
                     depth={depth}
+                    narrow={narrow}
                   />
                 );
               case "summary":
-                return <SummaryPanel key="summary" />;
+                return <SummaryPanel key="summary" pos={pos} viewport={viewportMV} />;
               case "contact":
                 return <ConnectPanel key="contact" />;
             }
@@ -370,7 +456,7 @@ export default function HomeLine() {
           progress={progress}
           atStart={active === 0}
           atEnd={ended}
-          nextLabel={nextDef?.label}
+          nextLabel={nextLabel}
           onStep={step}
           onRestart={() => scrollToPos(0)}
         />
@@ -397,6 +483,8 @@ interface StationPanelProps {
   live: boolean;
   reduce: boolean;
   depth: number;
+  /** Phones and tablets: run the machine on its phone track. */
+  narrow: boolean;
 }
 
 // Memoised, like the other panels: the line re-renders whenever the active
@@ -411,13 +499,18 @@ const StationPanel = memo(function StationPanel({
   live,
   reduce,
   depth,
+  narrow,
 }: StationPanelProps) {
   const { Drawing } = station;
   const chapter = chapterOf(station.chapter);
   const headingId = `line-station-${station.id}`;
   const opensChapter = STATIONS.findIndex((s) => s.chapter === station.chapter) === step;
 
-  const run = useTransform(center, (c) => stageRun(c, boundsRef.current?.[panel]));
+  const run = useTransform(center, (c) =>
+    narrow
+      ? phoneRun(c, boundsRef.current?.[panel], station)
+      : stageRun(c, boundsRef.current?.[panel]),
+  );
   const scrolled = useTransform(run, (v) => Math.min(1, v));
   const finished = useMotionValue(1);
   // Visitors who ask for reduced motion see each machine in its finished state.
@@ -468,25 +561,32 @@ const StationPanel = memo(function StationPanel({
       </motion.span>
 
       <div className="absolute inset-x-0 bottom-[var(--band)]" style={{ height: "var(--stage-h)" }}>
-        <Drawing t={t} run={reduce ? undefined : run} />
+        <Drawing t={t} run={reduce ? undefined : run} narrow={narrow} />
       </div>
 
       {/* Phones show one fixed caption instead (see PhoneCaption): their
           machines are narrower than a caption, so two would always overlap. */}
-      <motion.div
-        data-caption
-        style={{ x: captionX, top: "var(--top)" }}
-        className="nl-caption absolute left-[var(--gutter)] z-10 hidden lg:block"
-      >
-        <motion.div style={{ opacity: captionOpacity, y: captionY }}>
-          <StepCard station={station} headingId={headingId} />
+      {station.card === false ? (
+        // No caption box for this step; the heading stays for screen readers.
+        <h3 id={headingId} className="sr-only">
+          {station.title}
+        </h3>
+      ) : (
+        <motion.div
+          data-caption
+          style={{ x: captionX, top: "var(--top)" }}
+          className="nl-caption absolute left-[var(--gutter)] z-10 hidden lg:block"
+        >
+          <motion.div style={{ opacity: captionOpacity, y: captionY }}>
+            <StepCard station={station} headingId={headingId} />
+          </motion.div>
         </motion.div>
-      </motion.div>
+      )}
     </article>
   );
 });
 
-/** A step's caption: what happens at this machine, and its key figures. */
+/** A step's caption: its title and key figures. */
 function StepCard({ station, headingId }: { station: Station; headingId?: string }) {
   return (
     <div className="rounded-[22px] border border-[#212121]/10 bg-[#F8F7F3]/90 p-4 shadow-[0_24px_48px_-32px_rgba(33,33,33,0.45)] sm:p-5 lg:bg-[#F8F7F3]/80 lg:p-6 lg:backdrop-blur-md">
@@ -530,7 +630,7 @@ function PhoneCaption({ step, panel }: { step: number; panel: number }) {
       style={{ top: "var(--top)" }}
     >
       <AnimatePresence initial={false} custom={dir}>
-        {step >= 0 && (
+        {step >= 0 && STATIONS[step].card !== false && (
           <motion.div
             key={STATIONS[step].id}
             custom={dir}

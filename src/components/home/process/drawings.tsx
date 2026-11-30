@@ -51,6 +51,12 @@ export interface DrawingProps {
    * the finish flag with it. A sheet shown on its own doesn't get it.
    */
   run?: Progress;
+  /**
+   * The screen shows only part of the sheet (phones and tablets). A drawing
+   * whose steps happen too far apart to share the screen can reorder them so
+   * each runs while it is in view.
+   */
+  narrow?: boolean;
 }
 
 /* ---------- motion helpers ---------- */
@@ -812,15 +818,23 @@ export function QuenchDrawing({ t }: DrawingProps) {
   );
 }
 
-export function PullerDrawing({ t }: DrawingProps) {
+// When each part of the puller sheet runs, as stage progress. The hot saw
+// (left) and the end of the puller's run (right) are too far apart to share a
+// phone screen, so narrow screens cut first, while the saw is in view, and
+// then follow the puller.
+const PULLER_WIDE = { pull: [0, 0.72], saw: [0.7, 0.8, 0.92] } as const;
+const PULLER_NARROW = { pull: [0.22, 0.85], saw: [0.02, 0.1, 0.2] } as const;
+
+export function PullerDrawing({ t, narrow }: DrawingProps) {
   // the puller draws the profile out, its plate filling up as it goes, then
   // the hot saw cuts
-  const pullX = useSeg(t, 0, 0.72, -60, 260);
+  const at = narrow ? PULLER_NARROW : PULLER_WIDE;
+  const pullX = useSeg(t, at.pull[0], at.pull[1], -60, 260);
   const barScale = useTransform(pullX, (v) => (472 + v) / 824);
-  const fillW = useTransform(t, [0, 0.72], [0, 102]);
-  const sawY = useTransform(t, [0.7, 0.8, 0.92], [44, 0, 44]);
+  const fillW = useTransform(t, [at.pull[0], at.pull[1]], [0, 102]);
+  const sawY = useTransform(t, [...at.saw], [44, 0, 44]);
   const spin = useTransform(t, [0, 1], [0, 1080]);
-  const cut = useShow(t, 0.8);
+  const cut = useShow(t, at.saw[1]);
 
   return (
     <Sheet w={820} label="Puller drawing the profile down the run-out table while the hot saw cuts it">

@@ -1,8 +1,8 @@
 "use client";
 
-import { memo, type CSSProperties, type ReactNode } from "react";
+import { memo, useRef, type CSSProperties, type ReactNode, type Ref, type RefObject } from "react";
 import Link from "next/link";
-import { motion, useTransform, type MotionValue } from "framer-motion";
+import { motion, useMotionValue, useTransform, type MotionValue } from "framer-motion";
 import { ArrowRight, Download, MoveRight } from "lucide-react";
 
 import { CATALOGUE_PAGE, CATALOGUE_SECTION_ID } from "@/lib/catalogue";
@@ -21,22 +21,44 @@ import { CHAPTERS, CONNECT, HERO, SUMMARY, pad2 } from "./content";
 
 const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
 
+/**
+ * Phones only: fades a panel's text in as the panel slides on screen, so it
+ * doesn't peek in at the edge, cut off and under the last step's caption.
+ */
+function useArrival(
+  ref: RefObject<HTMLElement | null>,
+  pos: MotionValue<number>,
+  viewport: MotionValue<number>,
+) {
+  return useTransform([pos, viewport], ([p, vw]: number[]) => {
+    const el = ref.current;
+    if (!el || !vw || vw >= 1024) return 1;
+    // Where the panel's left edge is on screen: hidden while it is in the
+    // right fifth, fully shown once it reaches the middle.
+    const x = el.offsetLeft - p;
+    return clamp01((vw * 0.8 - x) / (vw * 0.3));
+  });
+}
+
 /** Every panel's outer element; `data-panel` is what the line measures. */
 function Panel({
   id,
   label,
   className,
   style,
+  ref,
   children,
 }: {
   id: string;
   label: string;
   className?: string;
   style?: CSSProperties;
+  ref?: Ref<HTMLElement>;
   children: ReactNode;
 }) {
   return (
     <section
+      ref={ref}
       data-panel
       id={`line-${id}`}
       aria-label={label}
@@ -49,14 +71,29 @@ function Panel({
 }
 
 /** Row of columns between the rail and the floor line. */
-function Columns({ children, bottom = "1.25rem" }: { children: ReactNode; bottom?: string }) {
+function Columns({
+  children,
+  bottom = "1.25rem",
+  opacity,
+}: {
+  children: ReactNode;
+  bottom?: string;
+  opacity?: MotionValue<number>;
+}) {
+  // Faded-out links shouldn't catch taps meant for the caption above them.
+  const fallback = useMotionValue(1);
+  const pointerEvents = useTransform(opacity ?? fallback, (o) => (o < 0.5 ? "none" : "auto"));
   return (
-    <div
+    <motion.div
       className="relative z-10 flex h-full gap-[clamp(1.5rem,3.2vw,4rem)] px-[var(--gutter)] pt-[var(--top)]"
-      style={{ paddingBottom: `calc(var(--band) + var(--stage-h) * 0.07 + ${bottom})` }}
+      style={{
+        opacity,
+        pointerEvents,
+        paddingBottom: `calc(var(--band) + var(--stage-h) * 0.07 + ${bottom})`,
+      }}
     >
       {children}
-    </div>
+    </motion.div>
   );
 }
 
@@ -64,15 +101,18 @@ function Intro({
   eyebrow,
   title,
   width = 440,
+  stop,
   children,
 }: {
   eyebrow: string;
   title: ReactNode;
   width?: number;
+  /** Name of this column as a stop for the next/previous buttons. */
+  stop: string;
   children?: ReactNode;
 }) {
   return (
-    <div className="nl-col" style={{ "--col": `${width}px` } as CSSProperties}>
+    <div data-stop={stop} className="nl-col" style={{ "--col": `${width}px` } as CSSProperties}>
       <p className="text-xs font-semibold uppercase tracking-[0.3em] text-[#9C6200] lg:text-sm">{eyebrow}</p>
       <h2 className="mt-3 text-balance text-[clamp(1.9rem,min(4vw,7svh),3.6rem)] font-extrabold leading-[1.04] tracking-tight text-[#212121]">
         {title}
@@ -91,7 +131,6 @@ const darkButton =
   "inline-flex items-center gap-2 rounded-full bg-[#212121] px-6 py-3 text-[15px] font-semibold text-white transition hover:bg-[#9C6200]";
 const lightButton =
   "inline-flex items-center gap-2 rounded-full border border-[#212121]/20 bg-white/60 px-6 py-3 text-[15px] font-semibold text-[#212121] transition hover:border-[#FFB600]";
-
 /* ---------------- opening ---------------- */
 
 interface HeroPanelProps {
@@ -183,9 +222,23 @@ export const HeroPanel = memo(function HeroPanel({ pos, viewport, depth, onChapt
 
 /* ---------------- end of the line ---------------- */
 
-export const SummaryPanel = memo(function SummaryPanel() {
+interface SummaryPanelProps {
+  pos: MotionValue<number>;
+  viewport: MotionValue<number>;
+}
+
+export const SummaryPanel = memo(function SummaryPanel({ pos, viewport }: SummaryPanelProps) {
+  const ref = useRef<HTMLElement>(null);
+  const opacity = useArrival(ref, pos, viewport);
+
   return (
-    <Panel id="summary" label={SUMMARY.title} className="w-max" style={{ minWidth: "calc(var(--u) * 640)" }}>
+    <Panel
+      ref={ref}
+      id="summary"
+      label={SUMMARY.title}
+      className="w-max"
+      style={{ minWidth: "calc(var(--u) * 640)" }}
+    >
       <div
         className="absolute bottom-[var(--band)] left-0"
         style={{ width: "calc(var(--u) * 640)", height: "var(--stage-h)" }}
@@ -195,14 +248,15 @@ export const SummaryPanel = memo(function SummaryPanel() {
       <PanelFloor left="calc(var(--u) * 640)" />
 
       {/* Kept above the finish flag, where the dispatch truck stops. */}
-      <Columns bottom="calc(var(--stage-h) * 0.43)">
-        <Intro eyebrow={SUMMARY.eyebrow} title={SUMMARY.title} width={460}>
+      <Columns bottom="calc(var(--stage-h) * 0.43)" opacity={opacity}>
+        <Intro eyebrow={SUMMARY.eyebrow} title={SUMMARY.title} width={460} stop={SUMMARY.title}>
           <p>{SUMMARY.body}</p>
           <Link href="/about/capabilities" className={`${darkButton} mt-6`}>
             Our capabilities <ArrowRight className="size-4" aria-hidden />
           </Link>
         </Intro>
         <dl
+          data-stop="Plant in numbers"
           className="nl-col grid grid-cols-2 content-start gap-px self-start overflow-hidden rounded-[22px] border border-[#212121]/10 bg-[#212121]/10"
           style={{ "--col": "460px" } as CSSProperties}
         >
@@ -241,7 +295,11 @@ export const ConnectPanel = memo(function ConnectPanel() {
       </p>
 
       <Columns bottom="2.5rem">
-        <div className="nl-col lg:min-w-0 lg:max-w-[540px] lg:flex-1" style={{ "--col": "520px" } as CSSProperties}>
+        <div
+          data-stop="Contact us"
+          className="nl-col lg:min-w-0 lg:max-w-[540px] lg:flex-1"
+          style={{ "--col": "520px" } as CSSProperties}
+        >
           <p className="text-xs font-semibold uppercase tracking-[0.3em] text-[#9C6200] lg:text-sm">
             {CONNECT.eyebrow}
           </p>
@@ -262,7 +320,7 @@ export const ConnectPanel = memo(function ConnectPanel() {
           </div>
         </div>
 
-        <div className="nl-col" style={{ "--col": "310px" } as CSSProperties}>
+        <div data-stop="Address & phone" className="nl-col" style={{ "--col": "310px" } as CSSProperties}>
           <ul className="space-y-5">
             {contacts.map((item) => {
               const body = (
@@ -307,7 +365,12 @@ export const ConnectPanel = memo(function ConnectPanel() {
           </div>
         </div>
 
-        <nav aria-label="Site" className="nl-col flex flex-col" style={{ "--col": "420px" } as CSSProperties}>
+        <nav
+          aria-label="Site"
+          data-stop="Site links"
+          className="nl-col flex flex-col"
+          style={{ "--col": "420px" } as CSSProperties}
+        >
           <div className="grid grid-cols-2 gap-x-8 gap-y-6">
             {footerLinks.map((section) => (
               <div key={section.title}>

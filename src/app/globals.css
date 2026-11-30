@@ -501,6 +501,14 @@ html {
     width: min(var(--col, 420px), calc(100vw - 2 * var(--gutter)));
   }
 
+  /* Phones and tablets show one column per screen; a narrower column would
+     leave the next one peeking in, cut off at the edge. */
+  @media (max-width: 1023px) {
+    .nl-col {
+      width: calc(100vw - 2 * var(--gutter));
+    }
+  }
+
   .nl-caption {
     width: min(440px, calc(100vw - 2 * var(--gutter)));
   }
